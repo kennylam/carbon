@@ -1039,6 +1039,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>((props, ref) => {
     }
   }, [value, prefix, startInputField, isFluid]);
 
+  // eslint-disable-next-line no-unassigned-vars -- dead code left by #21865; removed in #24364
   let fluidError;
 
   return (
