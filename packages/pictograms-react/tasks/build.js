@@ -11,7 +11,7 @@ const { builders } = require('@carbon/icon-build-helpers');
 const metadata = require('@carbon/pictograms/metadata.json');
 const fs = require('fs-extra');
 const path = require('path');
-const ts = require('typescript');
+const ts = require('@typescript/typescript6');
 
 const BANNER = `/**
  * Copyright IBM Corp. 2019, 2026

@@ -8,7 +8,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { build } from 'tsdown';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {
   findPackageFolder,
   formatDependenciesIntoGlobals,

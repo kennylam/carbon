@@ -22,6 +22,9 @@ export default defineConfig([
   {
     ...sharedConfig,
     dts: true,
+    // TS 7 emits declarations through tsgo, which logs an "experimental" notice
+    // that failOnWarn would otherwise turn into a build failure.
+    suppressWarnings: 'TypeScript Go is experimental',
     format: 'esm',
     outDir: 'es',
   },

@@ -28,6 +28,7 @@
     "@babel/types": "^8.0.0",
     "@carbon/cli-reporter": "^10.9.0",
     "@carbon/icon-helpers": "^10.87.0",
+    "@typescript/typescript6": "^6.0.2",
     "change-case-all": "^2.1.0",
     "fs-extra": "^11.0.0",
     "joi": "^18.0.0",

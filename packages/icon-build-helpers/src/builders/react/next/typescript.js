@@ -10,7 +10,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const templates = require('./templates');
-const ts = require('typescript');
+const ts = require('@typescript/typescript6');
 const {
   diagnosticToMessage,
   loadBaseTsCompilerOpts,

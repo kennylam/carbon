@@ -15,7 +15,7 @@ import fs from 'fs-extra';
 import litSCSS from '../tools/lit-scss-plugin.js';
 import path from 'path';
 import postcss from 'postcss';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 import * as packageJson from '../package.json' with { type: 'json' };
 

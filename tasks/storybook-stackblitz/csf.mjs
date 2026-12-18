@@ -22,7 +22,7 @@
 
 import fs from 'node:fs';
 import { storyNameFromExport, toId } from 'storybook/internal/csf';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 // Storybook-specific keys of a story or meta object
 const STORYBOOK_ONLY_KEYS = new Set([

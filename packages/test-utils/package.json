@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@npmcli/arborist": "9.9.4",
+    "@typescript/typescript6": "^6.0.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "glob": "^15.0.0",
@@ -35,7 +36,7 @@
     "react": "^19.2.3",
     "resolve": "^1.12.0",
     "sass": "^1.77.7",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "devDependencies": {
     "react-dom": "^19.2.3"

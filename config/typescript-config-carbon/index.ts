@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 import path from 'path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 const tsConfigFile = path.resolve(__dirname, '../tsconfig.base.json');
 

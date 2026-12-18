@@ -9,7 +9,7 @@
 
 const fs = require('fs-extra');
 const path = require('path');
-const ts = require('typescript');
+const ts = require('@typescript/typescript6');
 const packageJson = require('../package.json');
 
 const banner = `/**
@@ -177,6 +177,9 @@ async function build() {
     // tsdown forces CJS to the Node platform; keep browser resolution.
     inputOptions: { platform: 'browser' },
     report: false,
+    // TS 7 emits declarations through tsgo, which logs an "experimental" notice
+    // that failOnWarn would otherwise turn into a build failure.
+    suppressWarnings: 'TypeScript Go is experimental',
     target: 'es2022',
     tsconfig: tsconfigPath,
   });

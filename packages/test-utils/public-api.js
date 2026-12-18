@@ -12,7 +12,7 @@ const fs = require('fs');
 const packlist = require('npm-packlist');
 const path = require('path');
 const sass = require('sass');
-const ts = require('typescript');
+const ts = require('@typescript/typescript6');
 
 // Surfaces are flattened into ordered `path: value` lines rather than nested
 // objects: Jest sorts object keys when serializing snapshots, which would hide
