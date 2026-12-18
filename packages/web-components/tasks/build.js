@@ -110,7 +110,9 @@ async function build() {
           sourcemap: true,
         };
       },
-      platform: 'browser',
+      // tsdown forces CJS to the Node platform; withInputCompatibilityAndPlugins
+      // restores browser resolution for it through the Rolldown input options.
+      ...(format.type === 'cjs' ? {} : { platform: 'browser' }),
       report: false,
       target: 'es2022',
       tsconfig: tsconfigPath,
@@ -127,7 +129,7 @@ async function build() {
 }
 
 function withInputCompatibilityAndPlugins(inputOptions) {
-  const options = { ...inputOptions };
+  const options = { ...inputOptions, platform: 'browser' };
 
   options.plugins = [
     ...(options.plugins || []),

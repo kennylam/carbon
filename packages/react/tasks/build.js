@@ -122,7 +122,11 @@ async function build() {
           exports: 'named',
         };
       },
-      platform: 'browser',
+      // tsdown forces CJS to the Node platform, so CJS keeps browser
+      // resolution through the Rolldown input option instead.
+      ...(format.type === 'cjs'
+        ? { inputOptions: { platform: 'browser' } }
+        : { platform: 'browser' }),
       report: false,
       // Keep ES2020 for Jest/SSR compatibility; ES2022 can emit static class
       // block syntax that our current Babel/Jest path does not transform.
@@ -170,7 +174,8 @@ async function build() {
         entryFileNames: 'index.js',
       };
     },
-    platform: 'browser',
+    // tsdown forces CJS to the Node platform; keep browser resolution.
+    inputOptions: { platform: 'browser' },
     report: false,
     target: 'es2022',
     tsconfig: tsconfigPath,

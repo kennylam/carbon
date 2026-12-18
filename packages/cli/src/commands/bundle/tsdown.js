@@ -75,7 +75,11 @@ export default async function bundle(entrypoint, options) {
 
         return options;
       },
-      platform: 'browser',
+      // tsdown forces CJS to the Node platform, so CJS keeps browser
+      // resolution through the Rolldown input option instead.
+      ...(format === 'cjs'
+        ? { inputOptions: { platform: 'browser' } }
+        : { platform: 'browser' }),
       report: false,
       target: 'es2022',
     });

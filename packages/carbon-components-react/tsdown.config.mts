@@ -38,6 +38,8 @@ export default defineConfig([
   {
     ...sharedConfig,
     format: 'cjs',
+    // Keeps browser module resolution for CJS, which tsdown otherwise forces to Node.
+    inputOptions: { platform: 'browser' },
     outDir: 'lib',
   },
 ]);
