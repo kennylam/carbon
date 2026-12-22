@@ -2052,7 +2052,6 @@ __metadata:
     "@octokit/plugin-retry": "npm:^8.0.0"
     "@octokit/plugin-throttling": "npm:^11.0.0"
     "@octokit/rest": "npm:^22.0.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     chalk: "npm:^6.0.0"
     change-case-all: "npm:^2.1.0"
     fast-glob: "npm:^3.3.3"
@@ -2068,6 +2067,7 @@ __metadata:
     sass: "npm:^1.77.7"
     tinyclip: "npm:^1.0.0"
     tsdown: "npm:^0.23.10"
+    typescript: "npm:^7.1.2"
     yargs: "npm:^18.0.0"
   bin:
     carbon-cli: ./bin/carbon-cli.js
@@ -2248,7 +2248,6 @@ __metadata:
     "@babel/types": "npm:^8.0.0"
     "@carbon/cli-reporter": "npm:^10.9.0"
     "@carbon/icon-helpers": "npm:^10.87.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     change-case-all: "npm:^2.1.0"
     fs-extra: "npm:^11.0.0"
     joi: "npm:^18.0.0"
@@ -2260,6 +2259,7 @@ __metadata:
     svgo: "npm:^4.0.0"
     svgson: "npm:^5.2.1"
     tsdown: "npm:^0.23.10"
+    typescript: "npm:^7.1.2"
     typescript-config-carbon: "workspace:^0.11.0"
   languageName: unknown
   linkType: soft
@@ -2385,9 +2385,9 @@ __metadata:
     "@carbon/icon-helpers": "npm:^10.87.0"
     "@carbon/pictograms": "npm:^12.90.0"
     "@ibm/telemetry-js": "npm:^1.5.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     prop-types: "npm:^15.8.1"
     rimraf: "npm:^6.0.1"
+    typescript: "npm:^7.1.2"
   peerDependencies:
     react: ">=16"
   languageName: unknown
@@ -2437,7 +2437,6 @@ __metadata:
     "@storybook/react-vite": "npm:^10.3.5"
     "@types/react-is": "npm:^19.0.0"
     "@types/use-sync-external-store": "npm:^1"
-    "@typescript/typescript6": "npm:^6.0.2"
     "@vitejs/plugin-react": "npm:^6.0.0"
     babel-plugin-dev-expression: "npm:^0.2.3"
     babel-preset-carbon: "npm:^0.9.0"
@@ -2574,7 +2573,6 @@ __metadata:
   resolution: "@carbon/test-utils@workspace:packages/test-utils"
   dependencies:
     "@npmcli/arborist": "npm:9.9.4"
-    "@typescript/typescript6": "npm:^6.0.2"
     ajv: "npm:^8.20.0"
     ajv-formats: "npm:^3.0.1"
     glob: "npm:^15.0.0"
@@ -2584,6 +2582,7 @@ __metadata:
     react-dom: "npm:^19.2.3"
     resolve: "npm:^1.12.0"
     sass: "npm:^1.77.7"
+    typescript: "npm:^7.1.2"
   peerDependencies:
     react-dom: ^19.2.3
   languageName: unknown
@@ -2809,7 +2808,6 @@ __metadata:
     "@storybook/web-components-vite": "npm:^10.3.5"
     "@types/lodash-es": "npm:^4.17.5"
     "@types/node": "npm:^26.0.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     "@web/test-runner": "npm:^1.0.0"
     "@web/test-runner-commands": "npm:^1.0.0"
     "@web/test-runner-playwright": "npm:^1.0.0"
@@ -8383,16 +8381,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@typescript/old@npm:typescript@^6, typescript@npm:6.0.3":
-  version: 6.0.3
-  resolution: "typescript@npm:6.0.3"
-  bin:
-    tsc: bin/tsc
-    tsserver: bin/tsserver
-  checksum: 10/0ef2357a4cffd916b52b683a021cdab0f81eea4e9aa35f2d254581c9a5106da02224e3392e1b0ed42b7a48f80c966e5f52b8e1a27941fa0523c1705a9c2e0330
-  languageName: node
-  linkType: hard
-
 "@typescript/typescript-aix-ppc64@npm:7.1.2":
   version: 7.1.2
   resolution: "@typescript/typescript-aix-ppc64@npm:7.1.2"
@@ -8537,17 +8525,6 @@ __metadata:
   version: 7.1.2
   resolution: "@typescript/typescript-win32-x64@npm:7.1.2"
   conditions: os=win32 & cpu=x64
-  languageName: node
-  linkType: hard
-
-"@typescript/typescript6@npm:^6.0.2":
-  version: 6.0.2
-  resolution: "@typescript/typescript6@npm:6.0.2"
-  dependencies:
-    "@typescript/old": "npm:typescript@^6"
-  bin:
-    tsc6: bin/tsc6
-  checksum: 10/e214aa9b2783ac924498ebbb42a4419e1d8681acc10d26daa145e938d6da0ecde46ad36690fc4e9083a4b47cf73cdc83f2c2054f32e07f10920768956c2b00a1
   languageName: node
   linkType: hard
 
@@ -10163,7 +10140,6 @@ __metadata:
     "@testing-library/user-event": "npm:^14.4.3"
     "@types/prop-types": "npm:^15.7.13"
     "@types/react-is": "npm:^19.0.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     accessibility-checker: "npm:4.0.36"
     cross-env: "npm:^10.0.0"
     cross-spawn: "npm:^8.0.0"
@@ -20945,11 +20921,20 @@ __metadata:
   resolution: "typescript-config-carbon@workspace:config/typescript-config-carbon"
   dependencies:
     "@types/node": "npm:^26.0.0"
-    "@typescript/typescript6": "npm:^6.0.2"
     rimraf: "npm:^6.0.1"
     typescript: "npm:^7.1.2"
   languageName: unknown
   linkType: soft
+
+"typescript@npm:6.0.3":
+  version: 6.0.3
+  resolution: "typescript@npm:6.0.3"
+  bin:
+    tsc: bin/tsc
+    tsserver: bin/tsserver
+  checksum: 10/0ef2357a4cffd916b52b683a021cdab0f81eea4e9aa35f2d254581c9a5106da02224e3392e1b0ed42b7a48f80c966e5f52b8e1a27941fa0523c1705a9c2e0330
+  languageName: node
+  linkType: hard
 
 "typescript@npm:^7.1.2":
   version: 7.1.2

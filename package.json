@@ -64,7 +64,6 @@
     "@testing-library/user-event": "^14.4.3",
     "@types/prop-types": "^15.7.13",
     "@types/react-is": "^19.0.0",
-    "@typescript/typescript6": "^6.0.2",
     "accessibility-checker": "4.0.36",
     "cross-env": "^10.0.0",
     "cross-spawn": "^8.0.0",
