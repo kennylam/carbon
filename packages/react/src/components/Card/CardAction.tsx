@@ -9,8 +9,6 @@ import React, { ReactNode } from 'react';
 import cx from 'classnames';
 import { usePrefix } from '../../internal/usePrefix';
 
-const componentName = 'CardAction';
-
 export interface CardActionProps {
   /**
    * Provide the contents of the CardAction (typically a Button or IconButton).
@@ -53,4 +51,4 @@ export const CardAction = ({
   );
 };
 
-CardAction.displayName = componentName;
+CardAction.displayName = 'CardAction';

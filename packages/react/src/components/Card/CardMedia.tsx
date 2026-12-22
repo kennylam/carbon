@@ -13,8 +13,6 @@ import { usePrefix } from '../../internal/usePrefix';
 import useIsomorphicEffect from '../../internal/useIsomorphicEffect';
 import { useCardContext } from './CardContext';
 
-const componentName = 'CardMedia';
-
 export interface CardMediaProps extends Omit<AspectRatioProps, 'className'> {
   /**
    * Provide the contents of the CardMedia.
@@ -97,4 +95,4 @@ export const CardMedia = ({
   );
 };
 
-CardMedia.displayName = componentName;
+CardMedia.displayName = 'CardMedia';

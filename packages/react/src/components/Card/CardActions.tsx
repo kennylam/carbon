@@ -19,8 +19,6 @@ import { MenuItem } from '../Menu';
 import { createOverflowHandler, getSize } from '@carbon/utilities';
 import { usePrefix } from '../../internal/usePrefix';
 
-const componentName = 'CardActions';
-
 export interface CardActionsProps {
   /**
    * Provide the contents of the CardActions (typically CardAction components).
@@ -240,4 +238,4 @@ export const CardActions = ({
   );
 };
 
-CardActions.displayName = componentName;
+CardActions.displayName = 'CardActions';
