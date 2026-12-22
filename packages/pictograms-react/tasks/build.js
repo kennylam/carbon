@@ -11,7 +11,14 @@ const { builders } = require('@carbon/icon-build-helpers');
 const metadata = require('@carbon/pictograms/metadata.json');
 const fs = require('fs-extra');
 const path = require('path');
-const ts = require('@typescript/typescript6');
+const {
+  API,
+  JsxEmit,
+  ModuleKind,
+  ModuleResolutionKind,
+  ScriptTarget,
+  flattenDiagnosticMessage,
+} = require('typescript/sync');
 
 const BANNER = `/**
  * Copyright IBM Corp. 2019, 2026
@@ -34,11 +41,11 @@ async function generateTypeScriptDefinitions() {
   const targets = [
     {
       directory: path.join(process.cwd(), 'es'),
-      moduleKind: ts.ModuleKind.ESNext,
+      moduleKind: ModuleKind.ESNext,
     },
     {
       directory: path.join(process.cwd(), 'lib'),
-      moduleKind: ts.ModuleKind.CommonJS,
+      moduleKind: ModuleKind.CommonJS,
     },
   ];
 
@@ -61,43 +68,39 @@ async function compileIconComponent(outDir, moduleKind) {
     declaration: true,
     emitDeclarationOnly: true,
     skipLibCheck: true,
-    jsx: ts.JsxEmit.React,
+    jsx: JsxEmit.React,
     esModuleInterop: true,
-    target: ts.ScriptTarget.ES2015,
-    moduleResolution: ts.ModuleResolutionKind.NodeJs,
-    // `moduleResolution: node10` (NodeJs) is deprecated in TS 6.x and will be
-    // removed in TS 7.0. It's intentional for this declaration-only emit, so
-    // opt into keeping it without the deprecation error until we migrate.
-    ignoreDeprecations: '6.0',
+    target: ScriptTarget.ES2015,
+    moduleResolution: ModuleResolutionKind.Bundler,
     lib: ['lib.es2015.d.ts', 'lib.dom.d.ts'],
     types: ['react'],
   };
+  const api = new API({ cwd: path.dirname(iconComponentPath) });
 
-  const host = ts.createCompilerHost(options);
-  const program = ts.createProgram([iconComponentPath], options, host);
-  const emitResult = program.emit();
-
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .concat(emitResult.diagnostics);
-  if (diagnostics.length > 0) {
+  try {
+    const program = api.createProgram([iconComponentPath], options);
+    const emitResult = program.emit();
+    const diagnostics = [
+      ...program.getProgramDiagnostics(),
+      ...program.getSyntacticDiagnostics(),
+      ...program.getGlobalDiagnostics(),
+      ...program.getSemanticDiagnostics(),
+      ...program.getDeclarationDiagnostics(),
+      ...emitResult.diagnostics,
+    ];
     diagnostics.forEach((diagnostic) => {
-      if (diagnostic.file) {
-        const { line, character } =
-          diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
-        const message = ts.flattenDiagnosticMessageText(
-          diagnostic.messageText,
-          '\n'
-        );
+      const message = flattenDiagnosticMessage(diagnostic, '\n');
+      if (diagnostic.fileName && diagnostic.startPosition) {
+        const { line, character } = diagnostic.startPosition;
         console.log(
-          `${diagnostic.file.fileName} (${line + 1},${character + 1}): ${message}`
+          `${diagnostic.fileName} (${line + 1},${character + 1}): ${message}`
         );
       } else {
-        console.log(
-          ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
-        );
+        console.log(message);
       }
     });
+  } finally {
+    api.close();
   }
 }
 

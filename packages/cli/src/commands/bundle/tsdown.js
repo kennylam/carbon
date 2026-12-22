@@ -8,7 +8,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { build } from 'tsdown';
-import ts from '@typescript/typescript6';
+import { API, formatDiagnosticsWithColorAndContext } from 'typescript/sync';
 import {
   findPackageFolder,
   formatDependenciesIntoGlobals,
@@ -118,60 +118,74 @@ async function copyDeclarations(fromDir, toDir) {
 }
 
 async function emitDeclarations(packageFolder) {
-  const tsconfigPath = ts.findConfigFile(
-    packageFolder,
-    ts.sys.fileExists,
-    'tsconfig.json'
-  );
+  const tsconfigPath = await findConfigFile(packageFolder, 'tsconfig.json');
 
   if (!tsconfigPath) {
     throw new Error(`Unable to find tsconfig.json in ${packageFolder}`);
   }
 
-  const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+  const api = new API({ cwd: packageFolder });
 
-  if (configFile.error) {
-    throw new Error(formatDiagnostics([configFile.error]));
-  }
+  try {
+    const configFile = api.readConfigFile(tsconfigPath);
 
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    path.dirname(tsconfigPath),
-    {
+    if (configFile.error) {
+      throw new Error(formatDiagnostics([configFile.error], api));
+    }
+
+    const parsed = api.parseJsonConfigFileContent(configFile.config, {
+      configFileName: tsconfigPath,
+    });
+    const testsDirectoryPattern = `${path.sep}__tests__${path.sep}`;
+    const rootNames = parsed.fileNames.filter((filename) => {
+      return !filename.includes(testsDirectoryPattern);
+    });
+    const program = api.createProgram(rootNames, {
+      ...parsed.options,
       declaration: true,
       emitDeclarationOnly: true,
       noEmit: false,
       outDir: path.join(packageFolder, 'es'),
       skipLibCheck: true,
       types: [],
-    },
-    tsconfigPath
-  );
+    });
+    const emitResult = program.emit();
+    const diagnostics = [
+      ...parsed.errors,
+      ...program.getConfigFileParsingDiagnostics(),
+      ...program.getProgramDiagnostics(),
+      ...program.getSyntacticDiagnostics(),
+      ...program.getGlobalDiagnostics(),
+      ...program.getSemanticDiagnostics(),
+      ...program.getDeclarationDiagnostics(),
+      ...emitResult.diagnostics,
+    ];
 
-  const testsDirectoryPattern = `${path.sep}__tests__${path.sep}`;
-  const rootNames = parsed.fileNames.filter((filename) => {
-    return !filename.includes(testsDirectoryPattern);
-  });
-
-  const program = ts.createProgram({
-    rootNames,
-    options: parsed.options,
-  });
-  const emitResult = program.emit();
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .concat(emitResult.diagnostics || []);
-
-  if (diagnostics.length > 0) {
-    throw new Error(formatDiagnostics(diagnostics));
+    if (diagnostics.length > 0) {
+      throw new Error(formatDiagnostics(diagnostics, program));
+    }
+  } finally {
+    api.close();
   }
 }
 
-function formatDiagnostics(diagnostics) {
-  return ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-    getCanonicalFileName: (filename) => filename,
-    getCurrentDirectory: () => process.cwd(),
-    getNewLine: () => ts.sys.newLine,
-  });
+// Walks up from `directory` like the classic `ts.findConfigFile`.
+async function findConfigFile(directory, fileName) {
+  let current = path.resolve(directory);
+
+  while (true) {
+    const candidate = path.join(current, fileName);
+    if (await fs.pathExists(candidate)) {
+      return candidate;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return undefined;
+    }
+    current = parent;
+  }
+}
+
+function formatDiagnostics(diagnostics, host) {
+  return formatDiagnosticsWithColorAndContext(diagnostics, host);
 }

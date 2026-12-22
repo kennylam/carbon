@@ -10,28 +10,39 @@
 const fs = require('fs-extra');
 const path = require('path');
 const templates = require('./templates');
-const ts = require('@typescript/typescript6');
-const {
-  diagnosticToMessage,
-  loadBaseTsCompilerOpts,
-} = require('typescript-config-carbon');
 
 function emitIconComponent(compileOpts) {
+  // loaded here: `typescript` is ESM-only, and Jest loads this module for `Metadata`
+  const { API } = require('typescript/sync');
+  const {
+    diagnosticToMessage,
+    loadBaseTsCompilerOpts,
+  } = require('typescript-config-carbon');
   const baseOpts = loadBaseTsCompilerOpts();
   const options = { ...baseOpts, ...compileOpts };
-  const host = ts.createCompilerHost(options);
   const iconComponentPath = path.resolve(__dirname, '../components/Icon.tsx');
-  const program = ts.createProgram([iconComponentPath], options, host);
-  const emitResult = program.emit();
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .concat(emitResult.diagnostics);
-  if (diagnostics.length > 0) {
-    diagnostics.forEach((diagnostic) => {
-      // eslint-disable-next-line no-console
-      console.log(diagnosticToMessage(diagnostic));
-    });
-    throw new Error('Icon.tsx compilation failed');
+  const api = new API({ cwd: path.dirname(iconComponentPath) });
+
+  try {
+    const program = api.createProgram([iconComponentPath], options);
+    const emitResult = program.emit();
+    const diagnostics = [
+      ...program.getProgramDiagnostics(),
+      ...program.getSyntacticDiagnostics(),
+      ...program.getGlobalDiagnostics(),
+      ...program.getSemanticDiagnostics(),
+      ...program.getDeclarationDiagnostics(),
+      ...emitResult.diagnostics,
+    ];
+    if (diagnostics.length > 0) {
+      diagnostics.forEach((diagnostic) => {
+        // eslint-disable-next-line no-console
+        console.log(diagnosticToMessage(diagnostic));
+      });
+      throw new Error('Icon.tsx compilation failed');
+    }
+  } finally {
+    api.close();
   }
 }
 

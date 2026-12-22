@@ -15,7 +15,7 @@ import fs from 'fs-extra';
 import litSCSS from '../tools/lit-scss-plugin.js';
 import path from 'path';
 import postcss from 'postcss';
-import ts from '@typescript/typescript6';
+import { API, formatDiagnosticsWithColorAndContext } from 'typescript/sync';
 
 import * as packageJson from '../package.json' with { type: 'json' };
 
@@ -247,17 +247,20 @@ async function generateDeclarations() {
 
 async function emitDeclarations(tsconfigPath, outDir) {
   const sourceRoot = path.resolve(packageRoot, 'src');
-  const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+  const api = new API({ cwd: path.dirname(tsconfigPath) });
 
-  if (configFile.error) {
-    throw new Error(formatDiagnostics([configFile.error]));
-  }
+  try {
+    const configFile = api.readConfigFile(tsconfigPath);
 
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    path.dirname(tsconfigPath),
-    {
+    if (configFile.error) {
+      throw new Error(formatDiagnostics([configFile.error], api));
+    }
+
+    const parsed = api.parseJsonConfigFileContent(configFile.config, {
+      configFileName: tsconfigPath,
+    });
+    const program = api.createProgram(parsed.fileNames, {
+      ...parsed.options,
       declaration: true,
       declarationMap: true,
       emitDeclarationOnly: true,
@@ -267,26 +270,19 @@ async function emitDeclarations(tsconfigPath, outDir) {
       outDir,
       rootDir: sourceRoot,
       sourceMap: false,
-    },
-    tsconfigPath
-  );
+    });
+    const emitResult = program.emit();
+    const diagnostics = [
+      ...parsed.errors,
+      ...getPreEmitDiagnostics(program),
+      ...emitResult.diagnostics,
+    ];
 
-  const rootNames = parsed.fileNames;
-  const program = ts.createProgram({
-    options: parsed.options,
-    rootNames,
-  });
-  const emitResult = program.emit();
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .concat(emitResult.diagnostics);
-
-  if (emitResult.emitSkipped) {
-    throw new Error(formatDiagnostics(diagnostics));
-  }
-
-  if (diagnostics.length > 0) {
-    throw new Error(formatDiagnostics(diagnostics));
+    if (emitResult.emitSkipped || diagnostics.length > 0) {
+      throw new Error(formatDiagnostics(diagnostics, program));
+    }
+  } finally {
+    api.close();
   }
 }
 
@@ -309,18 +305,20 @@ async function copyDeclarations(fromDir, toDir) {
   }
 }
 
-function formatDiagnostics(diagnostics) {
-  return ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-    getCanonicalFileName(filepath) {
-      return filepath;
-    },
-    getCurrentDirectory() {
-      return process.cwd();
-    },
-    getNewLine() {
-      return '\n';
-    },
-  });
+// Matches the classic `ts.getPreEmitDiagnostics` set for a declaration emit.
+function getPreEmitDiagnostics(program) {
+  return [
+    ...program.getConfigFileParsingDiagnostics(),
+    ...program.getProgramDiagnostics(),
+    ...program.getSyntacticDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSemanticDiagnostics(),
+    ...program.getDeclarationDiagnostics(),
+  ];
+}
+
+function formatDiagnostics(diagnostics, host) {
+  return formatDiagnosticsWithColorAndContext(diagnostics, host);
 }
 
 build().catch((error) => {

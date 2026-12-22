@@ -12,7 +12,6 @@ const { default: generate } = require('@babel/generator');
 const { default: template } = require('@babel/template');
 const fs = require('fs-extra');
 const path = require('path');
-const ts = require('@typescript/typescript6');
 const virtual = require('../plugins/virtual');
 const { svgToJSX, jsToAST } = require('./next/convert');
 const { annotateAsPure } = require('./next/pure');
@@ -26,6 +25,8 @@ const { writeTsDefinitions } = require('./next/typescript');
 // Each CommonJS module includes an icon component. For more information on the
 // structure of each module, checkout `createIconEntrypoint`
 async function builder(metadata, { output }) {
+  // loaded here: `typescript` is ESM-only, and Jest loads this module for `Metadata`
+  const { ModuleKind } = require('typescript/sync');
   const { build: tsdown } = await import('tsdown');
   const modules = metadata.icons.map((icon) => {
     const { moduleInfo } = icon;
@@ -168,12 +169,12 @@ async function builder(metadata, { output }) {
     {
       directory: path.join(output, 'es'),
       format: 'esm',
-      tsModuleKind: ts.ModuleKind.ESNext,
+      tsModuleKind: ModuleKind.ESNext,
     },
     {
       directory: path.join(output, 'lib'),
       format: 'commonjs',
-      tsModuleKind: ts.ModuleKind.CommonJS,
+      tsModuleKind: ModuleKind.CommonJS,
     },
   ];
 

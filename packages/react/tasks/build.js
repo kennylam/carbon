@@ -9,7 +9,10 @@
 
 const fs = require('fs-extra');
 const path = require('path');
-const ts = require('@typescript/typescript6');
+const {
+  API,
+  formatDiagnosticsWithColorAndContext,
+} = require('typescript/sync');
 const packageJson = require('../package.json');
 
 const banner = `/**
@@ -249,25 +252,31 @@ async function emitReactDeclarations(tsconfigPath, outDir) {
   const { excludeProductsComponents } = await import(
     '../product-migrated-components.mjs'
   );
-  const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+  const api = new API({ cwd: path.dirname(tsconfigPath) });
 
-  if (configFile.error) {
-    throw new Error(formatDiagnostics([configFile.error]));
-  }
+  try {
+    const configFile = api.readConfigFile(tsconfigPath);
 
-  const config = {
-    ...configFile.config,
-    exclude: [
-      ...(configFile.config.exclude ?? []),
-      ...excludeProductsComponents,
-    ],
-  };
+    if (configFile.error) {
+      throw new Error(formatDiagnostics([configFile.error], api));
+    }
 
-  const parsed = ts.parseJsonConfigFileContent(
-    config,
-    ts.sys,
-    path.dirname(tsconfigPath),
-    {
+    const config = {
+      ...configFile.config,
+      exclude: [
+        ...(configFile.config.exclude ?? []),
+        ...excludeProductsComponents,
+      ],
+    };
+
+    // The declaration-specific tsconfig owns the publishable input set. Keeping
+    // those include/exclude rules in config is easier to maintain than re-
+    // implementing TypeScript file selection logic in this build script.
+    const parsed = api.parseJsonConfigFileContent(config, {
+      configFileName: tsconfigPath,
+    });
+    const program = api.createProgram(parsed.fileNames, {
+      ...parsed.options,
       declaration: true,
       declarationMap: false,
       emitDeclarationOnly: true,
@@ -278,28 +287,19 @@ async function emitReactDeclarations(tsconfigPath, outDir) {
       // templates do not produce `.d.ts` files under `.storybook/`.
       rootDir: sourceRoot,
       sourceMap: false,
-    },
-    tsconfigPath
-  );
-  // The declaration-specific tsconfig owns the publishable input set. Keeping
-  // those include/exclude rules in config is easier to maintain than re-
-  // implementing TypeScript file selection logic in this build script.
-  const rootNames = parsed.fileNames;
-  const program = ts.createProgram({
-    options: parsed.options,
-    rootNames,
-  });
-  const emitResult = program.emit();
-  const diagnostics = ts
-    .getPreEmitDiagnostics(program)
-    .concat(emitResult.diagnostics);
+    });
+    const emitResult = program.emit();
+    const diagnostics = [
+      ...parsed.errors,
+      ...getPreEmitDiagnostics(program),
+      ...emitResult.diagnostics,
+    ];
 
-  if (emitResult.emitSkipped) {
-    throw new Error(formatDiagnostics(diagnostics));
-  }
-
-  if (diagnostics.length > 0) {
-    throw new Error(formatDiagnostics(diagnostics));
+    if (emitResult.emitSkipped || diagnostics.length > 0) {
+      throw new Error(formatDiagnostics(diagnostics, program));
+    }
+  } finally {
+    api.close();
   }
 }
 
@@ -334,18 +334,20 @@ async function patchCjsDefaultInterop(filepath) {
   }
 }
 
-function formatDiagnostics(diagnostics) {
-  return ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-    getCanonicalFileName(filepath) {
-      return filepath;
-    },
-    getCurrentDirectory() {
-      return process.cwd();
-    },
-    getNewLine() {
-      return '\n';
-    },
-  });
+// Matches the classic `ts.getPreEmitDiagnostics` set for a declaration emit.
+function getPreEmitDiagnostics(program) {
+  return [
+    ...program.getConfigFileParsingDiagnostics(),
+    ...program.getProgramDiagnostics(),
+    ...program.getSyntacticDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSemanticDiagnostics(),
+    ...program.getDeclarationDiagnostics(),
+  ];
+}
+
+function formatDiagnostics(diagnostics, host) {
+  return formatDiagnosticsWithColorAndContext(diagnostics, host);
 }
 
 function getExternalPatterns() {
