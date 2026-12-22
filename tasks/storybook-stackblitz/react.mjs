@@ -19,7 +19,9 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseModule, statementText, ts } from './csf.mjs';
+import { SyntaxKind } from 'typescript/ast';
+import * as is from 'typescript/ast/is';
+import { parseModule, statementText } from './csf.mjs';
 import {
   ProjectBuilder,
   STYLE_OR_ASSET,
@@ -58,7 +60,7 @@ const originKey = ({ file, name }) => `${file}#${name}`;
 // local binding -> origin, following the module's own imports
 function localOrigin(file, sourceFile, local) {
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement)) {
+    if (!is.isImportDeclaration(statement)) {
       continue;
     }
     const clause = statement.importClause;
@@ -75,7 +77,7 @@ function localOrigin(file, sourceFile, local) {
         : { file: specifier, name: 'default' };
     }
     const bindings = clause.namedBindings;
-    if (bindings && ts.isNamespaceImport(bindings)) {
+    if (bindings && is.isNamespaceImport(bindings)) {
       if (bindings.name.text === local) {
         return { file: target ?? specifier, name: '*' };
       }
@@ -94,24 +96,24 @@ function localOrigin(file, sourceFile, local) {
   // a value declaration wins over a type of the same name
   // (`const X = ...; type X = ...; export { X }`)
   const declares = (s) =>
-    ts.isVariableStatement(s)
+    is.isVariableStatement(s)
       ? s.declarationList.declarations.some(
-          (d) => ts.isIdentifier(d.name) && d.name.text === local
+          (d) => is.isIdentifier(d.name) && d.name.text === local
         )
       : s.name?.text === local;
   const isValue = sourceFile.statements.some(
     (s) =>
-      (ts.isVariableStatement(s) ||
-        ts.isFunctionDeclaration(s) ||
-        ts.isClassDeclaration(s) ||
-        ts.isEnumDeclaration(s)) &&
+      (is.isVariableStatement(s) ||
+        is.isFunctionDeclaration(s) ||
+        is.isClassDeclaration(s) ||
+        is.isEnumDeclaration(s)) &&
       declares(s)
   );
   const isType =
     !isValue &&
     sourceFile.statements.some(
       (s) =>
-        (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) &&
+        (is.isInterfaceDeclaration(s) || is.isTypeAliasDeclaration(s)) &&
         declares(s)
     );
   return isType ? { file, name: local, type: true } : { file, name: local };
@@ -129,7 +131,7 @@ function moduleExports(file) {
   exportsCache.set(file, exports); // guards against cycles
   const sourceFile = parseModule(file);
   for (const statement of sourceFile.statements) {
-    if (ts.isExportDeclaration(statement)) {
+    if (is.isExportDeclaration(statement)) {
       const typeOnly = statement.isTypeOnly;
       const specifier = statement.moduleSpecifier?.text;
       const target =
@@ -145,7 +147,7 @@ function moduleExports(file) {
             exports.set(name, typeOnly ? { ...origin, type: true } : origin);
           }
         }
-      } else if (ts.isNamespaceExport(clause)) {
+      } else if (is.isNamespaceExport(clause)) {
         // export * as ns from './x'
         if (target) {
           exports.set(clause.name.text, { file: target, name: '*' });
@@ -167,26 +169,26 @@ function moduleExports(file) {
           );
         }
       }
-    } else if (ts.isExportAssignment(statement)) {
+    } else if (is.isExportAssignment(statement)) {
       exports.set(
         'default',
-        ts.isIdentifier(statement.expression)
+        is.isIdentifier(statement.expression)
           ? localOrigin(file, sourceFile, statement.expression.text)
           : { file, name: 'default' }
       );
-    } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+    } else if (hasModifier(statement, SyntaxKind.ExportKeyword)) {
       if (
-        ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement)
+        is.isInterfaceDeclaration(statement) ||
+        is.isTypeAliasDeclaration(statement)
       ) {
         const name = statement.name.text;
         exports.set(name, { file, name, type: true });
         continue;
       }
-      const isDefault = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
-      if (ts.isVariableStatement(statement)) {
+      const isDefault = hasModifier(statement, SyntaxKind.DefaultKeyword);
+      if (is.isVariableStatement(statement)) {
         for (const declaration of statement.declarationList.declarations) {
-          if (ts.isIdentifier(declaration.name)) {
+          if (is.isIdentifier(declaration.name)) {
             const name = declaration.name.text;
             exports.set(name, { file, name });
           }

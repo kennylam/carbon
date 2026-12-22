@@ -12,13 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import * as prettier from 'prettier';
+import * as is from 'typescript/ast/is';
 import {
   analyzeCsf,
   extractStory,
   metaTitle,
   parseModule,
   statementText,
-  ts,
 } from './csf.mjs';
 
 const prettierConfig = createRequire(import.meta.url)('prettier-config-carbon');
@@ -89,7 +89,7 @@ export function importBindings(clause, keep = () => true) {
     bindings.push({ kind: 'default', imported: 'default', local });
   }
   const named = clause.namedBindings;
-  if (named && ts.isNamespaceImport(named)) {
+  if (named && is.isNamespaceImport(named)) {
     if (keep(named.name.text)) {
       bindings.push({
         kind: 'namespace',
@@ -257,9 +257,9 @@ export class ProjectBuilder {
     const sourceFile = parseModule(file, text);
     const edits = [];
     for (const statement of sourceFile.statements) {
-      const isImport = ts.isImportDeclaration(statement);
+      const isImport = is.isImportDeclaration(statement);
       const isReExport =
-        ts.isExportDeclaration(statement) && statement.moduleSpecifier;
+        is.isExportDeclaration(statement) && statement.moduleSpecifier;
       if (!isImport && !isReExport) {
         continue;
       }

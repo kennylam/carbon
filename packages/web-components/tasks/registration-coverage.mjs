@@ -26,7 +26,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from '@typescript/typescript6';
+import { ScriptKind } from 'typescript/ast';
+import * as is from 'typescript/ast/is';
+import { API } from 'typescript/sync';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COMPONENTS = path.resolve(__dirname, '..', 'src', 'components');
@@ -121,26 +123,31 @@ function registeredFrom(entry) {
   return tags;
 }
 
+let api;
+
 // every `cds-*` tag opened inside an `html` tagged template
 function renderedIn(file) {
-  const sourceFile = ts.createSourceFile(
-    file,
-    read(file),
-    ts.ScriptTarget.Latest,
-    true
-  );
+  if (!api) {
+    api = new API({ cwd: __dirname });
+    process.once('exit', () => api.close());
+  }
+  const retained = api.createSourceFile(file, read(file), {
+    scriptKind: ScriptKind.TS,
+  });
+  retained.dispose();
+  const { sourceFile } = retained;
   const tags = new Set();
   const visit = (node) => {
     if (
-      ts.isTaggedTemplateExpression(node) &&
-      ts.isIdentifier(node.tag) &&
+      is.isTaggedTemplateExpression(node) &&
+      is.isIdentifier(node.tag) &&
       node.tag.text === 'html'
     ) {
       for (const m of node.template.getText().matchAll(/<(cds-[a-z0-9-]+)/g)) {
         tags.add(m[1]);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return tags;

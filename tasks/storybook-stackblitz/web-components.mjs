@@ -22,7 +22,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { htmlTemplates, parseModule, ts } from './csf.mjs';
+import { ModuleKind, ScriptTarget } from 'typescript/sync';
+import { htmlTemplates, parseModule, typescriptApi } from './csf.mjs';
 import {
   ProjectBuilder,
   STYLE_OR_ASSET,
@@ -332,11 +333,11 @@ function runtimeCode(file, text) {
   if (!file.endsWith('.ts')) {
     return text;
   }
-  return ts.transpileModule(text, {
+  return typescriptApi().transpileModule(text, {
     fileName: file,
     compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ESNext,
+      module: ModuleKind.ESNext,
+      target: ScriptTarget.ESNext,
       experimentalDecorators: true,
     },
   }).outputText;

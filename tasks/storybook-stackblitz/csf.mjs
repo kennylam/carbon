@@ -22,7 +22,9 @@
 
 import fs from 'node:fs';
 import { storyNameFromExport, toId } from 'storybook/internal/csf';
-import ts from '@typescript/typescript6';
+import { LanguageVariant, ScriptKind, SyntaxKind } from 'typescript/ast';
+import * as is from 'typescript/ast/is';
+import { API } from 'typescript/sync';
 
 // Storybook-specific keys of a story or meta object
 const STORYBOOK_ONLY_KEYS = new Set([
@@ -42,24 +44,40 @@ const STORYBOOK_ONLY_KEYS = new Set([
   'title',
 ]);
 
+let api;
+
+// one TypeScript API process per run, shared by parsing and transpiling
+export function typescriptApi() {
+  if (!api) {
+    api = new API({ cwd: process.cwd() });
+    process.once('exit', () => api.close());
+  }
+  return api;
+}
+
 export function parseModule(file, text = fs.readFileSync(file, 'utf8')) {
   const kind = /\.tsx?$/.test(file)
     ? file.endsWith('x')
-      ? ts.ScriptKind.TSX
-      : ts.ScriptKind.TS
+      ? ScriptKind.TSX
+      : ScriptKind.TS
     : file.endsWith('x')
-      ? ts.ScriptKind.JSX
-      : ts.ScriptKind.JS;
-  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+      ? ScriptKind.JSX
+      : ScriptKind.JS;
+  // AST is decoded locally, so the remote copy is released straight away
+  const retained = typescriptApi().createSourceFile(file, text, {
+    scriptKind: kind,
+  });
+  retained.dispose();
+  return retained.sourceFile;
 }
 
 const unwrap = (node) => {
   while (
     node &&
-    (ts.isAsExpression(node) ||
-      ts.isParenthesizedExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isTypeAssertionExpression(node))
+    (is.isAsExpression(node) ||
+      is.isParenthesizedExpression(node) ||
+      is.isSatisfiesExpression(node) ||
+      is.isTypeAssertion(node))
   ) {
     node = node.expression;
   }
@@ -67,14 +85,14 @@ const unwrap = (node) => {
 };
 
 const isExported = (statement) =>
-  statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  statement.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword);
 
 function bindingNames(name, out = []) {
-  if (ts.isIdentifier(name)) {
+  if (is.isIdentifier(name)) {
     out.push(name.text);
   } else {
     for (const element of name.elements ?? []) {
-      if (!ts.isOmittedExpression(element)) {
+      if (!is.isOmittedExpression(element)) {
         bindingNames(element.name, out);
       }
     }
@@ -93,10 +111,10 @@ export function importedNames(declaration) {
     names.push(clause.name.text);
   }
   const bindings = clause.namedBindings;
-  if (bindings && ts.isNamespaceImport(bindings)) {
+  if (bindings && is.isNamespaceImport(bindings)) {
     names.push(bindings.name.text);
   }
-  if (bindings && ts.isNamedImports(bindings)) {
+  if (bindings && is.isNamedImports(bindings)) {
     for (const element of bindings.elements) {
       if (!element.isTypeOnly) {
         names.push(element.name.text);
@@ -118,19 +136,19 @@ export function analyzeCsf(sourceFile) {
   let meta = null;
 
   for (const statement of sourceFile.statements) {
-    if (ts.isImportDeclaration(statement)) {
+    if (is.isImportDeclaration(statement)) {
       if (!statement.importClause) {
         sideEffectImports.push(statement);
       }
       for (const name of importedNames(statement)) {
         imports.set(name, statement);
       }
-    } else if (ts.isVariableStatement(statement)) {
+    } else if (is.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         for (const name of bindingNames(declaration.name)) {
           declarations.set(name, statement);
         }
-        if (isExported(statement) && ts.isIdentifier(declaration.name)) {
+        if (isExported(statement) && is.isIdentifier(declaration.name)) {
           stories.push({
             name: declaration.name.text,
             init: unwrap(declaration.initializer),
@@ -138,19 +156,19 @@ export function analyzeCsf(sourceFile) {
         }
       }
     } else if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement)) &&
+      (is.isFunctionDeclaration(statement) ||
+        is.isClassDeclaration(statement)) &&
       statement.name
     ) {
       declarations.set(statement.name.text, statement);
-    } else if (ts.isExportAssignment(statement)) {
+    } else if (is.isExportAssignment(statement)) {
       meta = unwrap(statement.expression);
     } else if (
-      ts.isExpressionStatement(statement) &&
-      ts.isBinaryExpression(statement.expression) &&
-      statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(statement.expression.left) &&
-      ts.isIdentifier(statement.expression.left.expression)
+      is.isExpressionStatement(statement) &&
+      is.isBinaryExpression(statement.expression) &&
+      statement.expression.operatorToken.kind === SyntaxKind.EqualsToken &&
+      is.isPropertyAccessExpression(statement.expression.left) &&
+      is.isIdentifier(statement.expression.left.expression)
     ) {
       const story = statement.expression.left.expression.text;
       if (!assignments.has(story)) {
@@ -158,7 +176,7 @@ export function analyzeCsf(sourceFile) {
       }
       assignments.get(story).push(statement);
     } else if (
-      ts.isExpressionStatement(statement) &&
+      is.isExpressionStatement(statement) &&
       !isVoidReference(statement.expression)
     ) {
       // module-level code Storybook runs on load, e.g. registering an element
@@ -168,10 +186,10 @@ export function analyzeCsf(sourceFile) {
   }
 
   // `const meta = {...}; export default meta;`
-  if (meta && ts.isIdentifier(meta)) {
+  if (meta && is.isIdentifier(meta)) {
     const statement = declarations.get(meta.text);
     const declaration = statement?.declarationList?.declarations.find(
-      (d) => ts.isIdentifier(d.name) && d.name.text === meta.text
+      (d) => is.isIdentifier(d.name) && d.name.text === meta.text
     );
     meta = unwrap(declaration?.initializer) ?? null;
   }
@@ -190,7 +208,7 @@ export function analyzeCsf(sourceFile) {
 // `void name;`: silences unused-variable lint, does nothing at runtime
 function isVoidReference(expression) {
   return (
-    ts.isVoidExpression(expression) && ts.isIdentifier(expression.expression)
+    is.isVoidExpression(expression) && is.isIdentifier(expression.expression)
   );
 }
 
@@ -198,19 +216,19 @@ function isVoidReference(expression) {
 // and object keys; shorthand properties count as references
 function referencedNames(node, names, found = new Set()) {
   const visit = (n) => {
-    if (ts.isIdentifier(n) && names.has(n.text)) {
+    if (is.isIdentifier(n) && names.has(n.text)) {
       const parent = n.parent;
       const isPropertyName =
         parent &&
-        ((ts.isPropertyAccessExpression(parent) && parent.name === n) ||
-          (ts.isPropertyAssignment(parent) && parent.name === n) ||
-          (ts.isMethodDeclaration(parent) && parent.name === n) ||
-          (ts.isPropertyDeclaration(parent) && parent.name === n));
+        ((is.isPropertyAccessExpression(parent) && parent.name === n) ||
+          (is.isPropertyAssignment(parent) && parent.name === n) ||
+          (is.isMethodDeclaration(parent) && parent.name === n) ||
+          (is.isPropertyDeclaration(parent) && parent.name === n));
       if (!isPropertyName) {
         found.add(n.text);
       }
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(node);
   return found;
@@ -221,7 +239,7 @@ const keyOf = (sourceFile, property) =>
 
 // object literal props that aren't Storybook-specific
 function runtimeProperties(sourceFile, object, { keepArgTypes, keep }) {
-  if (!object || !ts.isObjectLiteralExpression(object)) {
+  if (!object || !is.isObjectLiteralExpression(object)) {
     return [];
   }
   return object.properties.filter((property) => {
@@ -246,15 +264,15 @@ function mappedArgNames(sourceFile, nodes) {
   const names = new Set();
   const visit = (node) => {
     if (
-      ts.isPropertyAssignment(node) &&
-      ts.isObjectLiteralExpression(node.initializer) &&
+      is.isPropertyAssignment(node) &&
+      is.isObjectLiteralExpression(node.initializer) &&
       node.initializer.properties.some(
         (p) => keyOf(sourceFile, p) === 'mapping'
       )
     ) {
       names.add(keyOf(sourceFile, node));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   for (const node of nodes) {
     if (node) {
@@ -274,7 +292,7 @@ function storyArgNames(sourceFile, csf, nodes) {
   const resolve = (name) => {
     const statement = csf.declarations.get(name);
     const declaration = statement?.declarationList?.declarations.find(
-      (d) => ts.isIdentifier(d.name) && d.name.text === name
+      (d) => is.isIdentifier(d.name) && d.name.text === name
     );
     return unwrap(declaration?.initializer);
   };
@@ -284,18 +302,18 @@ function storyArgNames(sourceFile, csf, nodes) {
     if (!node) {
       return true;
     }
-    if (ts.isIdentifier(node)) {
+    if (is.isIdentifier(node)) {
       if (seen.has(node.text)) {
         return true;
       }
       seen.add(node.text);
       return addObject(resolve(node.text));
     }
-    if (!ts.isObjectLiteralExpression(node)) {
+    if (!is.isObjectLiteralExpression(node)) {
       return false;
     }
     for (const property of node.properties) {
-      if (ts.isSpreadAssignment(property)) {
+      if (is.isSpreadAssignment(property)) {
         if (!addObject(property.expression)) {
           return false;
         }
@@ -310,12 +328,12 @@ function storyArgNames(sourceFile, csf, nodes) {
     if (!object) {
       continue;
     }
-    if (ts.isObjectLiteralExpression(object)) {
+    if (is.isObjectLiteralExpression(object)) {
       for (const property of object.properties) {
         if (keyOf(sourceFile, property) !== 'args') {
           continue;
         }
-        const value = ts.isShorthandPropertyAssignment(property)
+        const value = is.isShorthandPropertyAssignment(property)
           ? property.name
           : property.initializer;
         if (!addObject(value)) {
@@ -323,10 +341,10 @@ function storyArgNames(sourceFile, csf, nodes) {
         }
       }
       // a spread story (`...Default`) might carry args we can't see here
-      if (object.properties.some((p) => ts.isSpreadAssignment(p))) {
-        for (const p of object.properties.filter(ts.isSpreadAssignment)) {
+      if (object.properties.some((p) => is.isSpreadAssignment(p))) {
+        for (const p of object.properties.filter(is.isSpreadAssignment)) {
           const target = unwrap(p.expression);
-          if (!ts.isIdentifier(target)) {
+          if (!is.isIdentifier(target)) {
             return null;
           }
           const spread = storyArgNames(sourceFile, csf, [resolve(target.text)]);
@@ -384,8 +402,8 @@ export function extractStory(sourceFile, csf, storyName, { keep = [] } = {}) {
     }))
     .filter(({ key }) => key === 'args' || key === 'render');
 
-  if (init && ts.isObjectLiteralExpression(init)) {
-    storySpreads = init.properties.some((p) => ts.isSpreadAssignment(p));
+  if (init && is.isObjectLiteralExpression(init)) {
+    storySpreads = init.properties.some((p) => is.isSpreadAssignment(p));
   }
 
   // Collect referenced names first so `usesArgTypesMapping` can account for
@@ -395,20 +413,20 @@ export function extractStory(sourceFile, csf, storyName, { keep = [] } = {}) {
   const build = (keepArgTypes) => {
     // Story object entries, as source text
     let entries;
-    if (init && ts.isObjectLiteralExpression(init)) {
+    if (init && is.isObjectLiteralExpression(init)) {
       entries = runtimeProperties(sourceFile, init, {
         keepArgTypes,
         keep,
       }).map(text);
     } else if (
       init &&
-      (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
+      (is.isArrowFunction(init) || is.isFunctionExpression(init))
     ) {
       entries = [`render: ${text(init)}`];
     } else if (
       init &&
-      ts.isCallExpression(init) &&
-      ts.isPropertyAccessExpression(init.expression) &&
+      is.isCallExpression(init) &&
+      is.isPropertyAccessExpression(init.expression) &&
       init.expression.name.text === 'bind'
     ) {
       entries = [`render: ${text(init.expression.expression)}`];
@@ -451,7 +469,7 @@ export function extractStory(sourceFile, csf, storyName, { keep = [] } = {}) {
     // Transitive closure over referenced top-level names
     const roots = [
       parseModule(
-        sourceFile.languageVariant === ts.LanguageVariant.JSX
+        sourceFile.languageVariant === LanguageVariant.JSX
           ? 'story.tsx'
           : 'story.ts',
         `(${storySource});(${metaSource ?? '{}'});`
@@ -536,13 +554,13 @@ export function extractStory(sourceFile, csf, storyName, { keep = [] } = {}) {
 }
 
 const stringProperty = (sourceFile, object, key) => {
-  if (!object || !ts.isObjectLiteralExpression(object)) {
+  if (!object || !is.isObjectLiteralExpression(object)) {
     return null;
   }
   const property = object.properties.find(
-    (p) => ts.isPropertyAssignment(p) && p.name.getText(sourceFile) === key
+    (p) => is.isPropertyAssignment(p) && p.name.getText(sourceFile) === key
   );
-  return property && ts.isStringLiteralLike(property.initializer)
+  return property && is.isStringLiteralLikeNode(property.initializer)
     ? property.initializer.text
     : null;
 };
@@ -561,7 +579,7 @@ export function storyNames(file) {
 function ownName(sourceFile, csf, story) {
   for (const statement of csf.assignments.get(story.name) ?? []) {
     const { left, right } = statement.expression;
-    if (left.name.text === 'storyName' && ts.isStringLiteralLike(right)) {
+    if (left.name.text === 'storyName' && is.isStringLiteralLikeNode(right)) {
       return right.text;
     }
   }
@@ -602,16 +620,14 @@ export function htmlTemplates(sourceFile) {
   const templates = [];
   const visit = (node) => {
     if (
-      ts.isTaggedTemplateExpression(node) &&
-      ts.isIdentifier(node.tag) &&
+      is.isTaggedTemplateExpression(node) &&
+      is.isIdentifier(node.tag) &&
       node.tag.text === 'html'
     ) {
       templates.push(node.template.getText(sourceFile));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return templates;
 }
-
-export { ts };
