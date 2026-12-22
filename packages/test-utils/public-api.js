@@ -8,11 +8,11 @@
 'use strict';
 
 const Arborist = require('@npmcli/arborist');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const packlist = require('npm-packlist');
 const path = require('path');
 const sass = require('sass');
-const ts = require('@typescript/typescript6');
 
 // Surfaces are flattened into ordered `path: value` lines rather than nested
 // objects: Jest sorts object keys when serializing snapshots, which would hide
@@ -107,92 +107,18 @@ function getSassSurface(url, { loadPaths, setup = '' }) {
   return lines;
 }
 
-const TYPE_FORMAT_FLAGS =
-  ts.TypeFormatFlags.NoTruncation |
-  ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
-const MAX_TYPE_DEPTH = 4;
-
 /**
  * Returns the exported declarations of a `.d.ts` entry point as
- * `path: type` lines. Object types are expanded so that a removed or retyped
- * property shows up as its own line; a type reached again is referenced
- * instead of expanded. Unresolvable imports are reported as `error:` lines,
- * since they silently remove exports.
+ * `path: type` lines. See `type-surface.mjs`, which runs in its own process
+ * because the TypeScript API is ESM-only and Jest loads this file as CommonJS.
  */
 function getTypeSurface(entry) {
-  const root = path.dirname(entry);
-  const program = ts.createProgram([entry], {
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    noEmit: true,
-    skipLibCheck: true,
-    strict: true,
-    types: [],
-  });
-  const checker = program.getTypeChecker();
-  const source = program.getSourceFile(entry);
-  const lines = ts.getPreEmitDiagnostics(program, source).map((diagnostic) => {
-    const message = ts.flattenDiagnosticMessageText(
-      diagnostic.messageText,
-      ' '
-    );
-    return `error: ${message}`;
-  });
-
-  const firstPaths = new Map();
-
-  function describeType(type, keyPath, depth) {
-    const isExpandable =
-      depth < MAX_TYPE_DEPTH &&
-      type.flags & ts.TypeFlags.Object &&
-      !checker.isArrayType(type) &&
-      !checker.isTupleType(type) &&
-      type.getCallSignatures().length === 0 &&
-      type.getConstructSignatures().length === 0 &&
-      type.getProperties().length > 0;
-
-    if (!isExpandable) {
-      lines.push(
-        `${keyPath}: ${checker.typeToString(type, undefined, TYPE_FORMAT_FLAGS)}`
-      );
-      return;
-    }
-    if (firstPaths.has(type)) {
-      lines.push(`${keyPath}: [Same as ${firstPaths.get(type)}]`);
-      return;
-    }
-    firstPaths.set(type, keyPath);
-    for (const property of type.getProperties()) {
-      describeType(
-        checker.getTypeOfSymbolAtLocation(property, source),
-        `${keyPath}.${property.name}`,
-        depth + 1
-      );
-    }
-  }
-
-  const moduleSymbol = checker.getSymbolAtLocation(source);
-  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-    const symbol =
-      exported.flags & ts.SymbolFlags.Alias
-        ? checker.getAliasedSymbol(exported)
-        : exported;
-    if (symbol.flags & ts.SymbolFlags.Value) {
-      describeType(
-        checker.getTypeOfSymbolAtLocation(symbol, source),
-        exported.name,
-        0
-      );
-    } else {
-      const type = checker.getDeclaredTypeOfSymbol(symbol);
-      lines.push(
-        `type ${exported.name} = ${checker.typeToString(type, undefined, TYPE_FORMAT_FLAGS)}`
-      );
-    }
-  }
-
-  // Keep snapshots machine-independent.
-  return lines.map((line) => line.split(root).join('<package>'));
+  const output = execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'type-surface.mjs'), entry],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  );
+  return JSON.parse(output);
 }
 
 /**
